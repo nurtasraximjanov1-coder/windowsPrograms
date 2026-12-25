@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>windowsProgi: программы для Windows</title>
+<style>
+:root{--bg:#f3f2ee;--ink:#14140f;--muted:#6b6a62;--line:#d9d7cf;--accent:#0047e0;--on:#fff;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#111210;--ink:#eeede6;--muted:#9b9a91;--line:#30312c;--accent:#8fb0ff;--on:#0b1020}}
+body{max-width:820px;margin:0 auto;padding:24px;background:var(--bg);color:var(--ink);font:16px/1.55 'Segoe UI',sans-serif;overflow-wrap:anywhere}
+header{border-bottom:2px solid var(--ink);padding-bottom:16px;font-size:20px}
+b{color:var(--accent)}
+h1{font-size:clamp(40px,9vw,72px);line-height:1.05;letter-spacing:-.03em}
+input{box-sizing:border-box;width:100%;padding:12px;font:inherit;color:inherit;background:transparent;border:1px solid var(--line);border-radius:4px}
+article{padding:24px 0;border-bottom:1px solid var(--line)}
+h2{margin:0}
+p{white-space:pre-wrap}
+small,summary{color:var(--muted)}
+a{color:var(--accent)}
+.btn{display:inline-block;margin:8px 8px 8px 0;padding:10px 18px;border-radius:4px;background:var(--accent);color:var(--on);text-decoration:none}
+</style>
+<header>windows<b>Progi</b></header>
+<h1>Программы<br>для Windows</h1>
+<input type="search" id="search" placeholder="Найти программу">
+<div id="list">Загрузка...</div>
+<script>
+const REPO = 'nurtasraximjanov1-coder/nurtasraximjanov1-coder.github.io';
+const list = document.getElementById('list');
+
+function add(parent, tag, text, cls) {
+  const e = document.createElement(tag);
+  if (text) e.textContent = text;
+  if (cls) e.className = cls;
+  parent.append(e);
+  return e;
+}
+
+function files(parent, release, cls) {
+  for (const f of release.assets) {
+    const a = add(parent, 'a', `Скачать ${f.name} (${(f.size / 1048576).toFixed(1)} МБ)`, cls);
+    a.href = f.browser_download_url;
+  }
+}
+
+const version = r => (r.tag_name.match(/\d+(\.\d+)*$/) || [r.tag_name])[0];
+
+fetch(`https://api.github.com/repos/${REPO}/releases?per_page=100`)
+  .then(r => { if (!r.ok) throw new Error(); return r.json(); })
+  .then(releases => {
+    const apps = new Map();
+    releases.sort((a, b) => b.published_at.localeCompare(a.published_at));
+    for (const r of releases) {
+      const name = (r.name || r.tag_name).trim();
+      if (!apps.has(name)) apps.set(name, []);
+      apps.get(name).push(r);
+    }
+    list.textContent = apps.size ? '' : 'Программы скоро появятся';
+    for (const [name, [last, ...old]] of apps) {
+      const card = add(list, 'article');
+      add(card, 'h2', name);
+      add(card, 'small', `Версия ${version(last)} · ${new Date(last.published_at).toLocaleDateString('ru-RU')}`);
+      add(card, 'p', last.body);
+      files(card, last, 'btn');
+      if (old.length) {
+        const d = add(card, 'details');
+        add(d, 'summary', 'Старые версии');
+        for (const r of old) {
+          add(d, 'p', `Версия ${version(r)}`);
+          files(d, r, 'btn');
+        }
+      }
+    }
+  })
+  .catch(() => list.textContent = 'Не удалось загрузить список. Обновите страницу позже.');
+
+document.getElementById('search').oninput = e => {
+  for (const card of list.querySelectorAll('article'))
+    card.hidden = !card.querySelector('h2').textContent.toLowerCase().includes(e.target.value.toLowerCase());
+};
+</script>
+</html>
